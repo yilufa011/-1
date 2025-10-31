@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>♨️盛天专业指标：投资盈亏与回本计算器</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+<style>
+:root{--bg:#111827;--card:#1f2937;--muted:#9ca3af;--accent:#3b82f6;--good:#16a34a;--bad:#ef4444}
+*{box-sizing:border-box;font-family:'Segoe UI','Microsoft YaHei',Arial,sans-serif}
+body{margin:0;background:var(--bg);color:#f9fafb;padding:22px}
+.container{max-width:1200px;margin:0 auto}
+header{background:var(--card);padding:18px;border-radius:12px;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:20px;margin:0;color:#f9fafb}
+.subtitle{color:var(--muted);font-size:13px}
+.layout{display:grid;grid-template-columns:1fr 420px;gap:18px;margin-top:18px}
+@media(max-width:980px){.layout{grid-template-columns:1fr}}
+.card{background:var(--card);padding:16px;border-radius:10px;box-shadow:0 6px 16px rgba(0,0,0,0.4)}
+label{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}
+input,textarea,select,button{font-family:inherit}
+input,textarea,select{width:100%;padding:10px;border-radius:8px;border:1px solid #374151;background:#111827;color:#f9fafb}
+textarea{min-height:80px}
+.row{display:flex;gap:10px}
+.btn{background:var(--accent);color:#fff;padding:10px 12px;border-radius:8px;border:none;cursor:pointer;font-weight:600}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.2);color:var(--muted)}
+.small{font-size:13px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{padding:8px;border:1px solid #374151;text-align:center;font-size:13px;color:#f9fafb;line-height:1.4;cursor:pointer}
+th{background:#1f2937}
+.legend{display:flex;gap:12px;align-items:center;margin-top:10px}
+.sw{width:14px;height:12px;border-radius:3px}
+.controls{display:flex;gap:8px;margin-top:10px}
+.footer{margin-top:16px;color:var(--muted);font-size:13px;text-align:center}
+.result-box{margin-top:10px;background:#111827;padding:10px;border-radius:8px;border-left:4px solid var(--accent);color:#f9fafb;overflow:auto}
+.download{background:#374151;padding:8px 10px;border-radius:8px;color:#f9fafb;border:none;cursor:pointer}
+/* 弹窗样式 */
+.modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:100;display:none}
+.modal-content{background:#1f2937;padding:20px;border-radius:10px;position:relative;max-width:600px;width:90%}
+.modal-close{position:absolute;top:8px;right:10px;cursor:pointer;color:#f9fafb;font-size:20px;font-weight:bold}
+.modal-title{color:#f9fafb;font-size:16px;font-weight:600;margin-bottom:10px;text-align:center}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+  <div>
+    <h1>♨️盛天专业指标：投资盈亏与回本计算器</h1>
+    <div class="subtitle">融合多功能：暗色界面、可读表格、回本反推、热力表与趋势图</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <button id="downloadBtn" class="download">下载 HTML</button>
+  </div>
+</header>
+
+<div class="layout">
+<div>
+  <div class="card">
+    <h3>快速计算（单步 / 多轮）</h3>
+    <div class="small">输入初始金额 + 单步或多轮变化，生成逐步金额表、总盈亏及回本所需涨幅。</div>
+
+    <label>初始金额（元）</label>
+    <input id="initial" type="number" value="100.00" step="0.01">
+
+    <label>单步变化（示例：+20 或 -15）</label>
+    <div class="row"><input id="single" placeholder="例如 +20"><button id="singleCalc" class="btn">计算单步</button></div>
+
+    <label>多轮变化（逗号分隔，如：+20,-10,+5）</label>
+    <textarea id="rounds">+20,-20,+10</textarea>
+    <div class="controls"><button id="runBtn" class="btn">生成盈亏表格</button><button id="clearBtn" class="btn ghost">清除</button></div>
+
+    <div id="simResult" class="result-box"></div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3>回本（反推）工具</h3>
+    <div class="small">输入已发生的跌幅（正数，例如 20 表示下跌20%），计算回本需上涨百分比。</div>
+    <div class="row">
+      <div style="flex:1"><label>已下跌幅度（%）</label><input id="dropForRecover" type="number" value="20"></div>
+      <div style="width:150px;align-self:end"><button id="recoverCalc" class="btn">计算回本</button></div>
+    </div>
+    <div id="recoverResult" class="result-box" style="display:none"></div>
+  </div>
+</div>
+
+<div>
+  <div class="card">
+    <h3>涨跌组合热力表</h3>
+    <div class="small">自定义涨幅（行）与跌幅（列）范围。点击单元格查看趋势图。</div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <input id="incList" value="5,10,15,20,25,30,50,100">
+      <input id="decList" value="5,10,15,20,25,30,40,50,60">
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button id="genHeatBtn" class="btn">生成热力表</button></div>
+    <div id="heatWrap" style="margin-top:12px;max-height:420px;overflow:auto"></div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3>趋势图（多轮变化 / 单元格点击）</h3>
+    <div class="small">绘制多轮变化后的金额趋势，单元格点击可查看对应组合走势。</div>
+    <canvas id="chart" style="margin-top:10px;max-height:220px"></canvas>
+  </div>
+</div>
+</div>
+
+<div class="footer">提示：结果仅供参考，不构成投资建议。可将页面上传至 GitHub Pages 部署。</div>
+</div>
+
+<!-- 弹窗 -->
+<div id="modal" class="modal">
+  <div class="modal-content">
+    <span class="modal-close" id="modalClose">&times;</span>
+    <div class="modal-title">♨️盛天专业指标：投资盈亏与回本计算器</div>
+    <canvas id="modalChart" style="max-height:300px"></canvas>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+<script>
+function parseList(str){ return String(str||'').split(',').map(s=>s.trim()).filter(Boolean).map(Number).filter(n=>!isNaN(n)); }
+function formatNum(n){ return Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function formatPct(p){ return (p>=0?'+':'')+p.toFixed(2)+'%'; }
+
+function drawChart(labels,data,canvasId='chart'){
+  const ctx=document.getElementById(canvasId).getContext('2d');
+  if(window[canvasId+'Instance']) window[canvasId+'Instance'].destroy();
+  const lineColors=data.map(v=>v>=data[0]?'#16a34a':'#ef4444');
+  const chartInstance=new Chart(ctx,{
+    type:'line',
+    data:{labels,datasets:[{
+      label:'金额',
+      data:data,
+      fill:false,
+      tension:0.2,
+      borderColor:'#3b82f6',
+      backgroundColor:'#3b82f6',
+      pointBackgroundColor:lineColors
+    }]},
+    options:{
+      plugins:{
+        datalabels:{
+          color:'#f9fafb',
+          display:true,
+          align:'top',
+          formatter:(val,ctx)=>{
+            const pct=((val/data[0]-1)*100).toFixed(2);
+            return `${formatNum(val)} (${pct}%)`;
+          },
+          font:{weight:'bold',size:12}
+        },
+        tooltip:{
+          enabled:true,
+          callbacks:{
+            label:function(ctx){
+              const val=ctx.raw;
+              const pct=((val/data[0]-1)*100).toFixed(2);
+              return `${formatNum(val)} (${pct}%)`;
+            }
+          }
+        },
+        legend:{display:false}
+      },
+      scales:{y:{beginAtZero:false}}
+    },
+    plugins:[ChartDataLabels]
+  });
+  window[canvasId+'Instance']=chartInstance;
+}
+
+// 单步计算
+document.getElementById('singleCalc').addEventListener('click',()=>{
+  const P=Number(document.getElementById('initial').value)||0;
+  const r=Number(document.getElementById('single').value);
+  if(isNaN(r)){ alert('请输入有效百分比'); return; }
+  const final=P*(1+r/100);
+  document.getElementById('simResult').innerHTML=`初始：${formatNum(P)} 元<br>变化：${r}% → ${formatNum(final)} 元<br>变化率：${formatPct(r)}`;
+  drawChart(['初始','结果'],[P,final]);
+});
+
+// 多轮计算
+document.getElementById('runBtn').addEventListener('click',()=>{
+  const P=Number(document.getElementById('initial').value)||0;
+  const raw=document.getElementById('rounds').value.trim();
+  if(!raw){ alert('请输入多轮变化'); return; }
+  const steps=raw.split(',').map(s=>Number(s.trim())).filter(x=>!isNaN(x));
+  let cur=P,history=[cur],labels=['初始'];
+  let tableHtml='<table><thead><tr><th>步次</th><th>变化(%)</th><th>金额(元)</th><th>回本需涨幅(%)</th></tr></thead><tbody>';
+  steps.forEach((r,i)=>{
+    cur*=(1+r/100);
+    history.push(cur);
+    labels.push('步'+(i+1));
+    const back=(r<0)?(-r/(1+r/100)).toFixed(2):0;
+    tableHtml+=`<tr><td>${i+1}</td><td>${r}</td><td>${formatNum(cur)}</td><td>${back}</td></tr>`;
+  });
+  const totalProfit=cur-P;
+  const totalPct=(cur/P-1)*100;
+  tableHtml+=`</tbody></table><div style="margin-top:8px">最终金额：${formatNum(cur)} 元，盈亏：${totalProfit>=0?'+':''}${formatNum(totalProfit)} 元，总盈亏：${totalPct>=0?'+':''}${totalPct.toFixed(2)}%</div>`;
+  document.getElementById('simResult').innerHTML=tableHtml;
+  drawChart(labels,history);
+});
+
+document.getElementById('clearBtn').addEventListener('click',()=>{document.getElementById('simResult').innerHTML='';});
+
+// 回本计算
+document.getElementById('recoverCalc').addEventListener('click',()=>{
+  const drop=Number(document.getElementById('dropForRecover').value);
+  if(isNaN(drop)){ alert('请输入有效跌幅'); return; }
+  const need=(drop/(100-drop))*100;
+  const box=document.getElementById('recoverResult');
+  box.style.display='block';
+  box.innerHTML=`跌幅：${drop}% → 回本需上涨：${need.toFixed(2)}%`;
+});
+
+// 下载
+document.getElementById('downloadBtn').addEventListener('click',()=>{
+  const blob=new Blob([document.documentElement.outerHTML],{type:'text/html'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='profit_loss_calculator.html';
+  a.click();
+});
+
+// 热力表生成及点击弹窗
+document.getElementById('genHeatBtn').addEventListener('click',()=>{
+  const P=Number(document.getElementById('initial').value)||100;
+  const incs=parseList(document.getElementById('incList').value);
+  const decs=parseList(document.getElementById('decList').value);
+  if(incs.length===0||decs.length===0){ alert('请输入有效范围'); return; }
+  let html='<table><thead><tr><th>涨% \\ 跌%</th>';
+  decs.forEach(dec=>{html+=`<th>${dec}</th>`}); html+='</tr></thead><tbody>';
+  incs.forEach(inc=>{
+    html+=`<tr><td>${inc}</td>`;
+    decs.forEach(dec=>{
+      const finalAmt=P*(1+inc/100)*(1-dec/100);
+      const profit=finalAmt-P;
+      const pct=(finalAmt/P-1)*100;
+      const bg=pct>=0?'rgba(22,163,52,0.2)':'rgba(239,68,68,0.2)';
+      html+=`<td style="background:${bg}" data-inc="${inc}" data-dec="${dec}" data-final="${finalAmt}" data-profit="${profit}" data-pct="${pct}">${formatNum(finalAmt)}<br>${profit>=0?'+':''}${formatNum(profit)}<br>${pct>=0?'+':''}${pct.toFixed(2)}%</td>`;
+    });
+    html+='</tr>';
+  });
+  html+='</tbody></table>';
+  document.getElementById('heatWrap').innerHTML=html;
+
+  document.querySelectorAll('#heatWrap td[data-inc]').forEach(td=>{
+    td.addEventListener('click',()=>{
+      const inc=Number(td.dataset.inc);
+      const dec=Number(td.dataset.dec);
+      const P0=P;
+      const steps=[inc,-dec];
+      let cur=P0,history=[cur],labels=['初始'];
+      steps.forEach((r,i)=>{
+        cur*=(1+r/100);
+        history.push(cur);
+        labels.push(i===0?'上涨':'下跌');
+      });
+      document.getElementById('modal').style.display='flex';
+      drawChart(labels,history,'modalChart');
+    });
+  });
+});
+
+// 弹窗关闭
+document.getElementById('modalClose').addEventListener('click',()=>{document.getElementById('modal').style.display='none'});
+</script>
+</body>
+</html>
